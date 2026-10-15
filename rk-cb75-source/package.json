@@ -11,7 +11,6 @@
     "type-check": "node --max-old-space-size=8192 ./node_modules/vue-tsc/bin/vue-tsc --build --force"
   },
   "dependencies": {
-    "@bytech/web-hid-sdk": "^1.18.0",
     "@types/w3c-web-hid": "^1.0.6",
     "axios": "^1.7.2",
     "buffer": "^6.0.3",
