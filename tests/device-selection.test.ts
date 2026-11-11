@@ -97,7 +97,12 @@ describe('unified device registry', () => {
         device = new CapturedMouse(wireless)
       const { session } = await service.connect(device.asHid(), vi.fn())
       expect(session.kind).toBe('mouse')
-      expect(device.sent.map((p) => p[2])).toEqual(wireless ? [0xa1, 0xa3, 0xa3, 0xa2] : [0xa3])
+      const commands = device.sent.map((p) => p[2])
+      // 语义适配器先读取完整配置，为旧文件 codec 建立能力上下文。
+      const handshake = wireless ? [0xa1, 0xa3, 0xa3, 0xa2] : [0xa3]
+      expect(commands.slice(0, handshake.length)).toEqual(handshake)
+      expect(commands).toContain(0xa5)
+      if (session.kind === 'mouse') expect((await session.load()).performance.stages.length).toBeGreaterThan(0)
       expect(hid.requestDevice).not.toHaveBeenCalled()
     },
   )

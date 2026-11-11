@@ -1,5 +1,4 @@
-import type { MouseDevice } from '@/application/MouseSession'
-import { MOUSE_FILE_FORMAT, type MouseConfiguration } from '@/domain/mouse/types'
+import { MOUSE_FILE_FORMAT, type LegacyMouseConfiguration as MouseConfiguration } from '@/domain/mouse/types'
 import { encodeKeys, parseKeys, type KeyCode } from '@/domain/mouse/model'
 import {
   changeDpi,
@@ -20,7 +19,7 @@ import { validateProfileCompatibility } from '@/domain/mouse/profileCompatibilit
 import { unsigned } from '@/domain/mouse/codec'
 
 /** 内存中的鼠标端口；所有返回值都是快照，不读取或写入 WebHID。 */
-export class DemoMouseDevice implements MouseDevice {
+export class DemoMouseDevice {
   private state: MouseConfiguration
   private closed = false
   constructor(private readonly initial: MouseConfiguration, private readonly profileModel: string = MOUSE_FILE_FORMAT) {

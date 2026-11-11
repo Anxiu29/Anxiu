@@ -3,11 +3,13 @@ import { computed, nextTick, ref, watch } from 'vue'
 import AppShell from '../AppShell.vue'
 import MouseKeymap from './MouseKeymap.vue'
 import MousePerformance from './MousePerformance.vue'
+import MouseDpi from './MouseDpi.vue'
 import MouseLighting from './MouseLighting.vue'
 import MouseMacros from './MouseMacros.vue'
 import MouseSettings from './MouseSettings.vue'
 import MouseProfileSwitcher from './MouseProfileSwitcher.vue'
 import MouseProfiles from './MouseProfiles.vue'
+import MouseBatteryStatus from './MouseBatteryStatus.vue'
 import type { MousePresentation } from '@/ui/MousePresentation'
 import type { AppTheme } from '@/ui/theme'
 import { mouseLabel } from '@/ui/mouseLabels'
@@ -33,7 +35,7 @@ const device = useDeviceStore(),
 const summary = computed(() => ({
   device: { productName: device.identity?.name ?? '鼠标' },
   capabilities: {
-    lighting: device.identity?.capabilities.includes('lighting'),
+    lighting: device.identity?.capabilities.includes('lighting') && !!device.config?.lighting,
     performance: device.identity?.capabilities.includes('performance'),
     macro: device.identity?.capabilities.includes('macro'),
   },
@@ -79,10 +81,11 @@ watch(
     :theme="theme"
     @update:theme="emit('update:theme', $event)"
   >
+    <template #device-status="{ collapsed }"><MouseBatteryStatus :collapsed="collapsed" /></template>
     <template #configurations="{ collapsed, openProfiles }">
       <MouseProfileSwitcher
         :collapsed="collapsed"
-        :disabled="connecting || device.busy"
+        :disabled="connecting || device.locked"
         @manage="openProfiles"
       />
     </template>
@@ -103,21 +106,22 @@ watch(
           <p>按你的习惯，调整每一次点击与移动。</p>
           <div class="mouse-overview-stats">
             <div>
-              <small>{{ device.config?.battery.charging === 1 ? '充电中' : '当前电量' }}</small>
-              <strong>{{ device.config?.battery.percent }}%</strong>
+              <small>{{ device.identity?.connection === 'wired' && device.config?.battery.percent == null ? '连接方式' : device.config?.battery.charging === 1 ? '充电中' : '当前电量' }}</small>
+              <strong>{{ !device.available ? '—' : device.config?.battery.percent != null ? `${device.config.battery.percent}%` : device.identity?.connection === 'wired' ? '有线模式' : '—' }}</strong>
             </div>
             <div>
               <small>当前 DPI 档位</small>
-              <strong>{{ (device.config?.functions[12] ?? 0) + 1 }}</strong>
+              <strong>{{ (device.config?.performance.activeStage ?? 0) + 1 }}</strong>
             </div>
             <div>
               <small>连接状态</small>
-              <strong>{{ device.firmwareNeedsReconnect ? '需重新连接' : device.identity?.demo ? '模拟设备' : '已就绪' }}</strong>
+              <strong>{{ device.firmwareNeedsReconnect ? '需重新连接' : !device.available ? '鼠标离线' : device.identity?.demo ? '模拟设备' : device.locked ? '读取中' : '已就绪' }}</strong>
             </div>
           </div>
           <p v-if="device.firmwareNeedsReconnect" role="status">固件传输已结束，请断开并重新连接鼠标后继续设置。</p>
+          <p v-else-if="!device.available" role="status">接收器仍已连接，请唤醒鼠标，上线后会自动重新读取配置。</p>
           <div class="mouse-toolbar">
-            <button class="primary" :disabled="device.busy || device.firmwareNeedsReconnect" @click="openKeymap">开始设置</button>
+            <button class="primary" :disabled="device.locked || device.firmwareNeedsReconnect" @click="openKeymap">开始设置</button>
             <button class="ghost" :disabled="device.busy || device.firmwareNeedsReconnect" @click="device.refresh(true)">
               重新读取
             </button>
@@ -128,7 +132,7 @@ watch(
           type="button"
           title="进入改键设置"
           aria-label="进入改键设置"
-          :disabled="device.busy || connecting || device.firmwareNeedsReconnect"
+          :disabled="device.locked || connecting || device.firmwareNeedsReconnect"
           @click="openKeymap"
         >
           <img :src="presentation.image" :alt="device.identity?.name" />
@@ -137,6 +141,7 @@ watch(
     </template>
     <template #keymap><MouseKeymap :presentation="presentation" /></template>
     <template #performance><MousePerformance /></template>
+    <template #dpi><MouseDpi /></template>
     <template #lighting><MouseLighting /></template>
     <template #macro><MouseMacros /></template>
     <template #profiles><MouseProfiles /></template>

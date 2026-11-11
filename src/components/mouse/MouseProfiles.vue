@@ -21,13 +21,13 @@ function rename(id: string, value: string) {
   name.value = value
 }
 function save() {
-  if (device.busy || !name.value.trim()) return
+  if (device.locked || !name.value.trim()) return
   if (editing.value === 'new') profiles.save(name.value.trim())
   else profiles.rename(editId.value, name.value.trim())
   if (!profiles.error) editing.value = ''
 }
 function choose(id: string) {
-  if (!device.busy) void profiles.switchTo(id)
+  if (!device.locked) void profiles.switchTo(id)
 }
 async function importFile(event: Event) {
   const input = event.target as HTMLInputElement
@@ -44,8 +44,8 @@ async function importFile(event: Event) {
         <p>保存不同使用场景的鼠标设置，随时切换。</p>
       </div>
       <div class="mouse-toolbar">
-        <button class="ghost" :disabled="device.busy" @click="fileInput?.click()">导入配置</button>
-        <button class="primary" :disabled="device.busy" @click="create">新建配置</button>
+        <button class="ghost" :disabled="device.locked" @click="fileInput?.click()">导入配置</button>
+        <button class="primary" :disabled="device.locked" @click="create">新建配置</button>
         <input ref="fileInput" hidden type="file" accept=".rk,.json" @change="importFile" />
       </div>
     </header>
@@ -75,7 +75,7 @@ async function importFile(event: Event) {
             <button
               v-if="!profile.isDefault"
               class="ghost"
-              :disabled="device.busy"
+              :disabled="device.locked"
               :aria-label="'重命名配置 ' + profile.name"
               @click="rename(profile.id, profile.name)"
             >
@@ -91,7 +91,7 @@ async function importFile(event: Event) {
             <button
               v-if="!profile.isDefault"
               class="ghost danger"
-              :disabled="device.busy"
+              :disabled="device.locked"
               :aria-label="'删除配置 ' + profile.name"
               @click="profiles.remove(profile.id)"
             >
@@ -114,7 +114,7 @@ async function importFile(event: Event) {
         <p v-if="editing === 'new'">从最初的默认配置复制一份，不包含后来的修改。</p>
         <div class="mouse-toolbar">
           <button type="button" class="ghost" @click="editing = ''">取消</button>
-          <button class="primary" :disabled="device.busy || !name.trim()">保存</button>
+          <button class="primary" :disabled="device.locked || !name.trim()">保存</button>
         </div>
       </form>
     </MouseDialog>

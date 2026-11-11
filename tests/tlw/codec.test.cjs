@@ -1114,6 +1114,9 @@ test('native mouse labels include the migrated operation and action labels', () 
 })
 
 test('saving and renaming the default macro updates it in place and preserves actions after reload', () => {
+    const semantic = load('@/domain/mouse/semantic')
+    const { decodeTlwMacro, encodeTlwMacro } = load('@/protocol/tlw/semanticDevice')
+    const semanticCapturedMacro = decodeTlwMacro(capturedMacro)
     const source = fs.readFileSync(
         path.resolve(__dirname, '../../src/stores/mouse/macroStore.ts'),
         'utf8',
@@ -1128,10 +1131,12 @@ test('saving and renaming the default macro updates it in place and preserves ac
         const dependencies = {
             pinia: { defineStore: (_, setup) => setup },
             vue: { ref: (value) => ({ value }), computed: (getter) => ({ get value() { return getter() } }), watch: (source, callback) => callback(source.value) },
-            '@/domain/mouse/macros': macros,
-            '@/domain/mouse/settings': load('settings'),
+            '@/domain/mouse/semantic': semantic,
             '@/domain/mouse/types': load('types'),
-            './deviceStore': { useDeviceStore: () => ({ identity: { storage: { macros: 'cb75-mouse.macros.v1' } } }) },
+            './deviceStore': { useDeviceStore: () => ({
+                identity: { storage: { macros: 'cb75-mouse.macros.v1' } },
+                session: { device: { macroCodec: { decode: decodeTlwMacro, encode: encodeTlwMacro } } },
+            }) },
             '@/ui/downloadBlob': {},
         }
         vm.runInThisContext('(function(require,exports,localStorage,crypto){' + compiled + '})')(
@@ -1152,17 +1157,19 @@ test('saving and renaming the default macro updates it in place and preserves ac
     const store = openStore()
     store.ensureDefault('Default')
     assert.equal(store.macros.value[0].actions.length, 0)
-    assert.equal(store.save(capturedMacro, 'default'), 'default')
-    store.save({ ...capturedMacro, name: 'Edited', playbackMode: 2, playbackCount: 5 }, 'default')
+    assert.equal(store.save(semanticCapturedMacro, 'default'), 'default')
+    store.save({ ...semanticCapturedMacro, name: 'Edited', playbackMode: 2, playbackCount: 5 }, 'default')
     store.rename('default', 'Renamed')
     assert.equal(store.macros.value.length, 1)
     assert.equal(store.macros.value[0].name, 'Renamed')
     const reopened = openStore()
     assert.equal(reopened.macros.value.length, 1)
-    assert.deepEqual(reopened.macros.value[0].actions, capturedMacro.actions)
+    assert.deepEqual(reopened.macros.value[0].actions, semanticCapturedMacro.actions)
+    // Store 内部采用语义动作，CB75 持久化仍由型号 codec 转回旧字节字段。
+    assert.deepEqual(JSON.parse(storage.get('cb75-mouse.macros.v1'))[0].actions, capturedMacro.actions)
     assert.equal(reopened.macros.value[0].playbackMode, 2)
     assert.equal(reopened.macros.value[0].playbackCount, 5)
-    reopened.save({ ...capturedMacro, name: 'New macro' })
+    reopened.save({ ...semanticCapturedMacro, name: 'New macro' })
     assert.equal(reopened.macros.value.length, 2)
     const created = reopened.create('Macro')
     assert.ok(created)
@@ -1171,11 +1178,11 @@ test('saving and renaming the default macro updates it in place and preserves ac
     assert.deepEqual(reopened.macros.value.find((m) => m.id === created).actions, [])
     const second = reopened.create('Macro')
     assert.equal(reopened.macros.value.find((m) => m.id === second).name, 'Macro 2')
-    reopened.save({ ...capturedMacro, name: 'Macro 1' }, created)
+    reopened.save({ ...semanticCapturedMacro, name: 'Macro 1' }, created)
     assert.equal(reopened.macros.value.length, 4)
     assert.deepEqual(
         openStore().macros.value.find((m) => m.name === 'Macro 1').actions,
-        capturedMacro.actions,
+        semanticCapturedMacro.actions,
     )
     while (reopened.macros.value.length < 100) reopened.create('Macro')
     assert.equal(reopened.create('Macro'), undefined)
@@ -1287,7 +1294,10 @@ test('shortcut assignment targets the selected button and rejects disabled or in
     }).outputText
     const writes = []
     const device = {
-        config: { defaultKeys: Array.from({ length: 4 }, () => [0x10, 1, 0]) },
+        config: {
+            defaultKeys: Array.from({ length: 4 }, () => ({ kind: 'mouse', button: 1 })),
+            limits: { editableKeyIndices: [0, 1, 2], dpiDirections: ['up', 'down'] },
+        },
         run: async (action) => {
             await action({ setKey: (index, key) => writes.push({ index, key }) })
             return true
@@ -1305,7 +1315,7 @@ test('shortcut assignment targets the selected button and rejects disabled or in
             watch: () => {},
         },
         './deviceStore': { useDeviceStore: () => device },
-        '@/domain/mouse/settings': load('settings'),
+        '@/domain/mouse/semantic': load('@/domain/mouse/semantic'),
     }
     const exports = {}
     vm.runInThisContext('(function(require,exports){' + compiled + '})')(
@@ -1314,10 +1324,10 @@ test('shortcut assignment targets the selected button and rejects disabled or in
     )
     const store = exports.useKeyStore()
     assert.equal(await store.assignShortcut(3, 6, 2), true)
-    assert.deepEqual(writes, [{ index: 2, key: [0x20, 3, 6] }])
+    assert.deepEqual(writes, [{ index: 2, key: { kind: 'keyboard', modifiers: 3, usage: 6 } }])
     for (const args of [
         [1, 6, 3],
-        [16, 6, 2],
+        [256, 6, 2],
         [1, 255, 2],
         [1, 6, 10],
     ])

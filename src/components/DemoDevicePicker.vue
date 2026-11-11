@@ -28,7 +28,7 @@ onMounted(() => dialog.value?.showModal?.())
         @click="emit('select', device.id)"
       >
         <img :src="device.image" alt="" />
-        <small>键盘</small>
+        <small>{{ device.kind === 'mouse' ? '鼠标' : '键盘' }}</small>
         <strong>{{ device.name }}</strong>
         <span>进入演示 →</span>
       </button>

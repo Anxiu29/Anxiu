@@ -1,4 +1,57 @@
-/* Mouse-only layouts use the keyboard application's theme tokens. */
+/* 鼠标共享主题颜色。深色主题未定义部分变量，回退颜色保证边框和滑块可见。 */
+.mouse-shell { grid-template-columns: 208px minmax(0, 1fr); }
+.mouse-shell .app-sidebar { padding: 18px 12px; }
+.mouse-shell .sidebar-device { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 14px; border: 1px solid var(--border-subtle, #28303b); border-radius: 10px; margin-bottom: 12px; }
+.mouse-shell .sidebar-device img { width: 100%; height: 66px; object-fit: contain; }
+.mouse-shell .sidebar-device strong { font-size: 14px; }
+.mouse-shell .sidebar-nav { gap: 5px; }
+.mouse-shell .sidebar-nav button { min-height: 42px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+.mouse-shell .mouse-workspace { padding: 24px; }
+.mouse-shell .mouse-heading { margin-bottom: 20px; }
+.mouse-shell .mouse-heading h2 { font-size: 22px; }
+.mouse-shell .mouse-heading p { margin: 6px 0 0; }
+.mouse-shell .mouse-page-meta { color: var(--text-secondary, #97a4b4); font-size: 12px; }
+.mouse-shell .mouse-dpi-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+/* 每个 DPI 档位各自持有短暂输入草稿，提交和回读仍走共享 Store。 */
+.mouse-shell .mouse-dpi-row { padding: 16px; text-align: left; border: 1px solid var(--border-subtle, #28303b); border-radius: 10px; background: var(--panel); }
+.mouse-shell .mouse-dpi-row.active { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 5%, var(--panel)); }
+.mouse-shell .mouse-dpi-row.inactive { opacity: .64; }
+.mouse-shell .dpi-row-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+.mouse-shell .mouse-dpi-row .stage-button { display: block; width: auto; padding: 0; color: var(--text-primary, #f3f5f7); text-align: left; font-size: 13px; font-weight: 600; background: transparent; border: 0; }
+.mouse-shell .mouse-dpi-row input.dpi-color { width: 18px; height: 18px; padding: 0; border: 1px solid var(--border-subtle, #28303b); border-radius: 4px; overflow: hidden; }
+.mouse-shell .dpi-color::-webkit-color-swatch-wrapper { padding: 0; }
+.mouse-shell .dpi-color::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.mouse-shell .dpi-current-label { font-size: 10px; color: var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent); padding: 3px 6px; border-radius: 4px; }
+.mouse-shell .dpi-muted-label { font-size: 11px; color: var(--text-secondary, #97a4b4); }
+.mouse-shell .dpi-enable { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-secondary, #97a4b4); }
+.mouse-shell .dpi-axis-row { display: grid; grid-template-columns: 28px minmax(70px, 1fr) 82px; align-items: center; gap: 10px; margin: 9px 0; }
+.mouse-shell .dpi-axis-row > span { color: var(--text-secondary, #97a4b4); font-size: 11px; }
+.mouse-shell .dpi-axis-row input[type='range'] { min-width: 0; appearance: none; height: 16px; background: transparent; accent-color: var(--dpi-color); }
+.mouse-shell .dpi-axis-row input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 3px; background: linear-gradient(to right, var(--dpi-color) var(--dpi-progress), var(--border-subtle, #28303b) var(--dpi-progress)); box-shadow: inset 0 0 0 1px var(--border-subtle, #28303b); }
+.mouse-shell .dpi-axis-row input[type='range']::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--dpi-color); border: 1px solid var(--border-subtle, #28303b); }
+.mouse-shell .mouse-workspace .mouse-dpi-row .dpi-axis-row input[type='number'] { width: 100%; height: 32px; min-height: 0; padding: 6px 8px; font-size: 12px; text-align: center; }
+.mouse-shell .dpi-independent { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary, #97a4b4); margin-top: 12px; }
+.mouse-shell .mouse-page-hint { margin: 18px 0 0; font-size: 12px; }
+.mouse-shell .mouse-performance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.mouse-shell .mouse-setting-card { padding: 20px; margin: 0; border-radius: 10px; }
+.mouse-shell .mouse-setting-card > header { display: flex; gap: 8px; align-items: center; }
+.mouse-shell .mouse-setting-card h3 { margin: 0; font-size: 14px; }
+.mouse-shell .mouse-setting-icon { color: var(--text-secondary, #97a4b4); font-size: 17px; }
+.mouse-shell .mouse-setting-card p { margin: 8px 0 16px; font-size: 12px; }
+.mouse-shell .mouse-segmented { display: flex; gap: 4px; padding: 4px; border-radius: 8px; background: var(--surface-control, #171d27); }
+.mouse-shell .mouse-segmented button { flex: 1; min-width: 0; min-height: 34px; padding: 6px 9px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--text-secondary, #97a4b4); font-size: 12px; white-space: nowrap; }
+.mouse-shell .mouse-segmented button.active { color: var(--cyan); background: color-mix(in srgb, var(--cyan) 13%, var(--panel)); border-color: color-mix(in srgb, var(--cyan) 30%, transparent); font-weight: 600; }
+.mouse-shell .mouse-segmented button:hover:not(:disabled) { color: var(--text-primary, #f3f5f7); background: var(--panel); }
+.mouse-shell .mouse-setting-scale { display: flex; justify-content: space-between; margin-top: 8px; color: var(--text-secondary, #97a4b4); font-size: 10px; }
+.mouse-shell .mouse-segmented-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(75px, 1fr)); }
+.mouse-shell .mouse-sleep-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mouse-shell .mouse-sleep-fields .mouse-field { margin: 0; }
+.mouse-shell .mouse-dpi-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.mouse-shell .mouse-dpi-actions .ghost { padding: 8px 12px; font-size: 12px; }
+.mouse-shell .mouse-disabled-toggle { padding: 8px 0; margin-top: 14px; font-size: 12px; color: var(--text-secondary, #97a4b4); background: transparent; border: 0; }
+@media (max-width: 950px) {
+  .mouse-shell .mouse-dpi-list, .mouse-shell .mouse-performance-grid { grid-template-columns: 1fr; }
+}
 .mouse-shell .app-content {
   min-width: 0;
   overflow-y: auto;

@@ -17,4 +17,6 @@ export const CB75_CONFIG = {
   // Existing storage/file identifiers must remain compatible with saved data.
   storage: { profiles: 'cb75-mouse.profiles.v1', macros: 'cb75-mouse.macros.v1' },
   profileModel: MOUSE_FILE_FORMAT,
+  // 此限制属于当前 CB75 固件，不能传播给其他协议或其他型号。
+  disabledKeyIndices: [3],
 } as const

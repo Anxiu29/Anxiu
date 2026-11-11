@@ -6,6 +6,9 @@ import type { DeviceDriver, MouseDriver } from '@/application/DeviceDriverRegist
 import type { DevicePresentation } from '@/ui/DevicePresentation'
 import { C98Driver } from './c98/C98Driver'
 import { C98_PRESENTATION } from './c98/presentation'
+import { CB68Driver } from './cb68/CB68Driver'
+import { CB68_CONFIG } from './cb68/config'
+import { resolveButtonLayout } from './cb68/buttonLayout'
 
 /**
  * 已安装设备插件目录。具体型号只在 devices 内登记；共享组合根遍历统一结构，
@@ -24,6 +27,15 @@ export const INSTALLED_DEVICES: readonly InstalledDevice[] = [
       firmware: CB75_FIRMWARE_RESOURCES,
       buttonLayout: CB75_CONFIG.buttonLayout,
       solutionName: 'TLW',
+    },
+  },
+  {
+    driver: new CB68Driver(),
+    presentation: {
+      image: CB68_CONFIG.image,
+      buttonLayout: CB68_CONFIG.buttonLayout,
+      resolveLayout: resolveButtonLayout,
+      solutionName: '睿鼎荣',
     },
   },
 ]

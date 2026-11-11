@@ -5,3 +5,4 @@ public/cb75
 *.local
 *.tsbuildinfo
 ~$*.xlsx
+.tmp/rdr-*

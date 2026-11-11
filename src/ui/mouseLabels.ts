@@ -8,7 +8,7 @@ const messages = {
     wireless: '2.4G 无线连接',
     clearAndSaveMacro: '清空并保存宏',
     macroTextHint:
-      '编辑 JSON 动作数组：delay 是动作后延时（0–65535 ms），typeAndStatus 为键盘按下/抬起 138/10、鼠标按下/抬起 129/1，code 为按键代码。',
+      '编辑 JSON 动作数组：kind 为 keyboard 或 mouse，pressed 为按下或抬起，code 为按键代码，delay 为动作间隔（0–65535 ms）。',
     resetAllKeys: '重置所有按键',
     playbackMode: '播放模式',
     playbackCount: '播放次数',
@@ -60,7 +60,7 @@ const messages = {
     macros: '宏',
     newMacro: '新建宏',
     macroHint:
-      '宏保存在本地。绑定时写入设备宏 0，已有宏按键会一同使用新宏。延时表示该动作之后等待的毫秒数。',
+      '宏保存在本地，绑定后写入鼠标。延时表示动作之间等待的毫秒数。',
     macroError: '请检查宏名称和动作，延时范围为 0–65535 ms。',
     record: '开始录制',
     stopRecording: '停止录制',

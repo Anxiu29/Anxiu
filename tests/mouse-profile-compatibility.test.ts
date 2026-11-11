@@ -2,7 +2,9 @@ import { expect, it } from 'vitest'
 import { validateProfileCompatibility } from '@/domain/mouse/profileCompatibility'
 import { mouseFailureMessage } from '@/ui/mouseLabels'
 import { validateProfile } from '@/domain/mouse/profiles'
-import { CB75Driver } from '@/devices/cb75/CB75Driver'
+import { demoBasic, demoFunctions, demoKeys } from '@/devices/cb75/demoData'
+import { parseBasicInfo } from '@/domain/mouse/codec'
+import { parseKeys } from '@/domain/mouse/model'
 import { DemoMouseDevice } from '@/protocol/DemoMouseDevice'
 
 it('does not count a left click outside the real physical matrix', () => {
@@ -45,7 +47,12 @@ it('shows Chinese text for the guards a user can hit while editing', () => {
   expect(mouseFailureMessage(new Error('Unsupported report rate'))).toBe('回报率超出当前鼠标支持范围。')
 })
 it('supports injected model identity and keeps the CB75 default compatible', async () => {
-  const current = await new CB75Driver().createDemoSession().load()
+  const basicRaw = Uint8Array.from(demoBasic)
+  const basic = parseBasicInfo(basicRaw)
+  const keysRaw = new Uint8Array(128)
+  keysRaw.set(demoKeys)
+  const keys = parseKeys(keysRaw.slice(0, basic.keyBytes))
+  const current = { basicRaw, basic, functions: Uint8Array.from(demoFunctions), keysRaw, keys, defaultKeys: structuredClone(keys), battery: { percent: 100, charging: 0 } }
   const profile = { version: 1 as const, model: 'Another-TLW', name: 'Test', functions: [...current.functions], keys: [...current.keysRaw] }
   expect(() => validateProfile(profile)).toThrow()
   expect(validateProfile(profile, 'Another-TLW').model).toBe('Another-TLW')

@@ -1,9 +1,6 @@
 import { unsigned } from './codec'
 import type { KeyCode } from './model'
 
-// 按键4对应零起始索引3，暂时关闭改键和宏绑定入口，保留协议矩阵原结构。
-export const TEMPORARILY_DISABLED_KEY_INDEX = 3
-
 export interface DpiLimits {
   dpiStart: number
   dpiStep: number

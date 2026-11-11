@@ -136,7 +136,7 @@ main {
   object-fit: contain;
 }
 
-.sidebar-device div {
+.sidebar-device > .sidebar-device-label {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -233,7 +233,7 @@ main {
   padding-left: 0;
 }
 
-.app-shell.sidebar-collapsed .sidebar-device div,
+.app-shell.sidebar-collapsed .sidebar-device > .sidebar-device-label,
 .app-shell.sidebar-collapsed .sidebar-configurations,
 .app-shell.sidebar-collapsed .sidebar-nav span,
 .app-shell.sidebar-collapsed .sidebar-settings span {

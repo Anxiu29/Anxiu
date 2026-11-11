@@ -1,6 +1,8 @@
 # Anxiu Keyboard Studio
 
-基于 Vue 3、TypeScript 与 WebHID 的 RK-C98 网页驱动 MVP。
+基于 Vue 3、TypeScript 与 WebHID 的键盘与鼠标网页驱动。
+
+鼠标现支持 CB75-Mouse 与睿鼎荣 CB68-Mouse。CB68 支持 `36B0:6003` 有线与 `36B0:6002` 2.4G 接收器设置，提供改键、DPI/独立 X/Y、回报率、宏、参数和本地配置管理；无线支持离线保护与唤醒后自动回读，暂不接入固件升级。实现含中文学习注释，架构、报文与真机验证结果见 [CB68 接入说明](doc/rdr-mouse.md)。
 
 ## 功能
 

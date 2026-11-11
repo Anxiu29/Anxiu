@@ -5,30 +5,32 @@ import { useDeviceStore } from '@/stores/mouse/deviceStore'
 import { usePropertyStore } from '@/stores/mouse/propertyStore'
 const device = useDeviceStore(),
   lighting = usePropertyStore()
-const effects = ['常亮', '呼吸', '流光', '霓虹', '追逐', '彩色呼吸', '关闭']
-const mode = computed(() => device.config?.functions[1] ?? 6)
+const effectNames = ['常亮', '呼吸', '流光', '霓虹', '追逐', '彩色呼吸', '关闭']
+const effects = computed(() => (device.config?.limits.lighting?.modes ?? []).map(value => ({ value, label: effectNames[value] ?? `灯效 ${value}` })))
+const mode = computed(() => device.config?.lighting?.mode ?? 6)
+const speedMax = computed(() => device.config?.limits.lighting?.speedMax ?? 3)
 const brightness = ref(4)
 const speed = ref(1)
 watch(
   () => device.config,
   (config) => {
-    if (!config) return
-    brightness.value = config.functions[2]
-    speed.value = 3 - config.functions[3]
+    if (!config?.lighting) return
+    brightness.value = config.lighting.brightness
+    speed.value = speedMax.value - config.lighting.speed
   },
   { immediate: true },
 )
 async function saveBrightness() {
   await lighting.setBrightness(brightness.value)
-  brightness.value = device.config?.functions[2] ?? 4
+  brightness.value = device.config?.lighting?.brightness ?? 4
 }
 async function saveSpeed() {
-  await lighting.setSpeed(3 - speed.value)
-  speed.value = 3 - (device.config?.functions[3] ?? 2)
+  await lighting.setSpeed(speedMax.value - speed.value)
+  speed.value = speedMax.value - (device.config?.lighting?.speed ?? 2)
 }
 </script>
 <template>
-  <section v-if="device.config" class="mouse-workspace mouse-lighting">
+  <section v-if="device.config?.lighting && device.config.limits.lighting" class="mouse-workspace mouse-lighting">
     <header class="mouse-heading">
       <div>
         <span class="eyebrow">LIGHTING</span>
@@ -39,28 +41,28 @@ async function saveSpeed() {
     <div class="mouse-lighting-layout">
       <section class="mouse-panel">
         <h3>灯光效果</h3>
-        <p class="mouse-lighting-status">当前效果：{{ effects[mode] ?? '未知灯效' }}</p>
+        <p class="mouse-lighting-status">当前效果：{{ effectNames[mode] ?? '未知灯效' }}</p>
         <div class="mouse-effect-list">
           <button
-            v-for="(effect, index) in effects"
-            :key="effect"
+            v-for="effect in effects"
+            :key="effect.value"
             class="ghost"
-            :class="{ active: mode === index }"
-            :aria-pressed="mode === index"
-            :disabled="device.busy"
-            @click="lighting.setMode(index)"
+            :class="{ active: mode === effect.value }"
+            :aria-pressed="mode === effect.value"
+            :disabled="device.locked"
+            @click="lighting.setMode(effect.value)"
           >
-            <span class="mouse-effect-symbol" :class="'effect-' + index">
-              {{ ['☀', '◉', '≋', '◎', '»', '◌', '○'][index] }}
+            <span class="mouse-effect-symbol" :class="'effect-' + effect.value">
+              {{ ['☀', '◉', '≋', '◎', '»', '◌', '○'][effect.value] ?? '◉' }}
             </span>
-            <span>{{ effect }}</span>
-            <span v-if="mode === index" class="mouse-effect-selected">✓</span>
+            <span>{{ effect.label }}</span>
+            <span v-if="mode === effect.value" class="mouse-effect-selected">✓</span>
           </button>
         </div>
       </section>
       <section class="mouse-panel mouse-lighting-controls">
         <h3>
-          {{ effects[mode] }}
+          {{ effectNames[mode] ?? '灯光' }}
           <small>效果参数</small>
         </h3>
         <div class="mouse-lighting-editor">
@@ -71,9 +73,9 @@ async function saveSpeed() {
               <input
                 type="range"
                 min="0"
-                max="4"
+                :max="device.config.limits.lighting.brightnessMax"
                 v-model.number="brightness"
-                :disabled="device.busy || mode === 6"
+                :disabled="device.locked || mode === 6"
                 @change="saveBrightness"
               />
             </label>
@@ -82,9 +84,9 @@ async function saveSpeed() {
               <input
                 type="range"
                 min="0"
-                max="3"
+                :max="speedMax"
                 v-model.number="speed"
-                :disabled="device.busy"
+                :disabled="device.locked"
                 @change="saveSpeed"
               />
             </label>
@@ -95,7 +97,7 @@ async function saveSpeed() {
         <h3>颜色</h3>
         <MouseColorWheel
           :color="lighting.color"
-          :disabled="device.busy"
+          :disabled="device.locked"
           @change="lighting.setColor"
         />
       </section>

@@ -12,6 +12,7 @@ type WorkspaceView =
   | 'lighting'
   | 'advanced'
   | 'performance'
+  | 'dpi'
   | 'macro'
   | 'key-test'
   | 'settings'
@@ -120,9 +121,10 @@ watch(
 onMounted(() => {
   // AppShell 通常在“连接成功”消息产生后才挂载，初始提示也必须启动自动关闭计时。
   if (props.error || props.message) scheduleFeedbackClose()
-  // 1320px 以下展开侧栏会明显压缩各工作区；matchMedia 只在阈值跨越时触发，不产生持续监听开销。
+  // matchMedia 只在阈值跨越时触发；根据工作区宽度决定侧栏是否自动折叠。
   if (typeof window.matchMedia !== 'function') return
-  narrowScreen = window.matchMedia('(max-width: 1320px)')
+  // 鼠标采用紧凑侧栏，常规桌面仍展开名称；键盘工作区沿用原阈值。
+  narrowScreen = window.matchMedia(props.deviceKind === 'mouse' ? '(max-width: 800px)' : '(max-width: 1320px)')
   narrowScreen.addEventListener('change', syncSidebarWithScreen)
   syncSidebarWithScreen()
 })
@@ -149,10 +151,11 @@ onBeforeUnmount(() => {
       </button>
       <div class="sidebar-device">
         <img :src="sidebarImageUrl" alt="" />
-        <div>
+        <div class="sidebar-device-label">
           <small>当前设备</small>
           <strong>{{ profile.device.productName }}</strong>
         </div>
+        <slot name="device-status" :collapsed="sidebarCollapsed" />
       </div>
 
       <slot
@@ -228,21 +231,42 @@ onBeforeUnmount(() => {
           </svg>
           <span>高级键设置</span>
         </button>
+        <!-- 鼠标按改键→宏→DPI→性能排布；键盘仍保留原来的功能顺序。 -->
+        <button
+          v-if="deviceKind === 'mouse' && profile.capabilities.macro"
+          :class="{ active: activeView === 'macro' }"
+          :disabled="navigationDisabled"
+          title="宏设置"
+          @click="navigate('macro')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5" /><path d="m7 8 4 4-4 4m6 0h4" /></svg>
+          <span>宏管理</span>
+        </button>
+        <button
+          v-if="deviceKind === 'mouse' && profile.capabilities.performance && $slots.dpi"
+          :class="{ active: activeView === 'dpi' }"
+          :disabled="navigationDisabled"
+          title="DPI 设置"
+          @click="navigate('dpi')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M9 8H7v8h2m6-8h2v8h-2M10 12h4" /></svg>
+          <span>DPI 设置</span>
+        </button>
         <button
           v-if="profile.capabilities.performance"
           :class="{ active: activeView === 'performance' }"
           :disabled="navigationDisabled"
-          title="性能设置"
+          :title="deviceKind === 'mouse' ? '性能配置' : '性能设置'"
           @click="navigate('performance')"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 19a8 8 0 1 1 16 0M12 11l4-4M7 17h10" />
             <circle cx="12" cy="19" r="1" />
           </svg>
-          <span>性能设置</span>
+          <span>{{ deviceKind === 'mouse' ? '性能配置' : '性能设置' }}</span>
         </button>
         <button
-          v-if="profile.capabilities.macro"
+          v-if="deviceKind === 'keyboard' && profile.capabilities.macro"
           :class="{ active: activeView === 'macro' }"
           :disabled="navigationDisabled"
           title="宏设置"
@@ -306,6 +330,7 @@ onBeforeUnmount(() => {
       <slot v-else-if="activeView === 'lighting'" name="lighting" />
       <slot v-else-if="activeView === 'advanced'" name="advanced" />
       <slot v-else-if="activeView === 'performance'" name="performance" />
+      <slot v-else-if="activeView === 'dpi'" name="dpi" />
       <slot v-else-if="activeView === 'macro'" name="macro" />
       <slot v-else-if="activeView === 'key-test'" name="key-test" />
       <slot v-else-if="activeView === 'profiles'" name="profiles" />

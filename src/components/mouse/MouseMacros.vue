@@ -2,16 +2,11 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import MouseDialog from './MouseDialog.vue'
 import MouseMacroActions from './MouseMacroActions.vue'
-import { validateMacro, insertMacroDelay } from '@/domain/mouse/macros'
+import { validateSemanticMacro, insertSemanticMacroDelay, MACRO_KEYBOARD_OPTIONS, MOUSE_OPTIONS, type SemanticMacroAction } from '@/domain/mouse/semantic'
 import { useMacroStore } from '@/stores/mouse/macroStore'
 import { useDeviceStore } from '@/stores/mouse/deviceStore'
 import { useKeyStore } from '@/stores/mouse/keyStore'
-import {
-  MACRO_KEYBOARD_BINDINGS,
-  MOUSE_BINDINGS,
-  keyboardUsageFromEventCode,
-} from '@/domain/mouse/settings'
-import type { MacroAction } from '@/domain/mouse/model'
+import { keyboardUsageFromEventCode } from '@/domain/mouse/settings'
 import { useMouseLabels } from '@/ui/mouseLabels'
 const { t } = useMouseLabels(),
   library = useMacroStore(),
@@ -19,11 +14,13 @@ const { t } = useMouseLabels(),
   keys = useKeyStore()
 const selected = ref(''),
   name = ref(`${t('macros')} 1`),
-  actions = ref<MacroAction[]>([]),
+  actions = ref<SemanticMacroAction[]>([]),
   recording = ref(false),
-  target = ref(
-    keys.selectedIndex !== 0 && keys.indices.includes(keys.selectedIndex) ? keys.selectedIndex : 2,
-  )
+  target = ref(keys.indices.find(index => {
+    const key = device.config?.defaultKeys[index]
+    return key?.kind !== 'mouse' || key.button !== 1
+  }) ?? keys.indices[0] ?? 0)
+const limits = computed(() => device.config?.limits.macro ?? { maxActions: 750, minDelay: 0, maxDelay: 65535, maxRepeat: 255, multiple: false, readback: false })
 const textDialog = ref(false),
   actionText = ref(''),
   textError = ref(false)
@@ -35,7 +32,7 @@ function openText() {
 function applyText() {
   try {
     const parsed = JSON.parse(actionText.value)
-    const macro = validateMacro({ name: name.value, actions: parsed })
+    const macro = validateSemanticMacro({ name: name.value, actions: parsed }, limits.value)
     actions.value = macro.actions
     selectedAction.value = -1
     textDialog.value = false
@@ -147,11 +144,11 @@ const insertionIndex = computed(() =>
 )
 const canInsert = computed(() =>
   insertType.value !== 'delay'
-    ? actions.value.length <= 748
+    ? actions.value.length <= limits.value.maxActions - 2
     : insertionIndex.value > 0 &&
       Number.isInteger(insertDelay.value) &&
       insertDelay.value > 0 &&
-      actions.value[insertionIndex.value - 1].delay + insertDelay.value <= 65535,
+      actions.value[insertionIndex.value - 1].delay + insertDelay.value <= limits.value.maxDelay,
 )
 const mouseButtons = [
   { value: 1, label: 'mouse0' },
@@ -162,26 +159,26 @@ const mouseButtons = [
 ]
 function actionDelay(elapsed = 30) {
   return delayMode.value === 'record'
-    ? Math.min(65535, Math.max(0, Math.round(elapsed)))
+    ? Math.min(limits.value.maxDelay, Math.max(limits.value.minDelay, Math.round(elapsed)))
     : delayMode.value === 'fixed'
-      ? Math.min(65535, Math.max(0, Math.round(fixedDelay.value ?? 30)))
+      ? Math.min(limits.value.maxDelay, Math.max(limits.value.minDelay, Math.round(fixedDelay.value ?? 30)))
       : 30
 }
 function insertAction() {
   if (recording.value || !canInsert.value) return
   const index = insertionIndex.value
   if (insertType.value === 'delay') {
-    insertMacroDelay(actions.value, index, insertDelay.value)
+    insertSemanticMacroDelay(actions.value, index, insertDelay.value, limits.value.maxDelay)
     selectedAction.value = index - 1
     return
   }
-  const type = insertType.value === 'mouse' ? 1 : 10,
+  const kind = insertType.value === 'mouse' ? 'mouse' : 'keyboard',
     code = insertType.value === 'mouse' ? insertMouse.value : insertKey.value
   actions.value.splice(
     index,
     0,
-    { delay: actionDelay(), typeAndStatus: 0x80 | type, code },
-    { delay: actionDelay(), typeAndStatus: type, code },
+    { delay: actionDelay(), kind, pressed: true, code },
+    { delay: actionDelay(), kind, pressed: false, code },
   )
   selectedAction.value = index + 1
 }
@@ -191,8 +188,16 @@ function removeAction(index: number) {
 }
 const playbackMode = ref<0 | 1 | 2 | 3>(0),
   playbackCount = ref(1)
-const playbackModes = ['playNormal', 'playRelease', 'playTrigger', 'playReleaseImmediately']
-const playbackHints = ['', 'playReleaseHint', 'playTriggerHint', 'playReleaseImmediatelyHint']
+const playbackLabels = { repeat: 'playNormal', hold: 'playRelease', toggle: 'playTrigger', releaseImmediately: 'playReleaseImmediately' }
+const playbackHintKeys = { repeat: '', hold: 'playReleaseHint', toggle: 'playTriggerHint', releaseImmediately: 'playReleaseImmediatelyHint' }
+const playbackModes = computed(() => device.config?.limits.macro.playbackModes ?? [
+  { value: 0, behavior: 'repeat' }, { value: 1, behavior: 'hold' }, { value: 2, behavior: 'toggle' }, { value: 3, behavior: 'releaseImmediately' },
+] as const)
+const legacyPlayback = computed(() => !playbackModes.value.some(mode => mode.value === playbackMode.value))
+const playbackHint = computed(() => {
+  const mode = playbackModes.value.find(mode => mode.value === playbackMode.value)
+  return mode ? playbackHintKeys[mode.behavior] : ''
+})
 const renameDialog = ref(false),
   renameName = ref(''),
   renameId = ref('')
@@ -202,7 +207,7 @@ function rename(id: string, value: string) {
   renameDialog.value = true
 }
 function saveName() {
-  if (recording.value || device.busy || !renameName.value.trim()) return
+  if (recording.value || device.locked || !renameName.value.trim()) return
   const id = renameId.value
     ? library.rename(renameId.value, renameName.value)
     : library.save({ name: renameName.value, actions: [], playbackMode: 0, playbackCount: 1 })
@@ -233,8 +238,9 @@ async function importFile(event: Event) {
 let lastTime = 0
 const held = new Set<number>()
 function keyName(index: number) {
-  const code = device.config?.defaultKeys[index]?.join(',')
-  const i = MOUSE_BINDINGS.findIndex((b) => b.value.join(',') === code)
+  const key = device.config?.defaultKeys[index]
+  if (key?.kind === 'dpi') return 'DPI'
+  const i = MOUSE_OPTIONS.findIndex(b => b.value.kind === 'mouse' && key?.kind === 'mouse' && b.value.button === key.button)
   return i < 0 ? `${t('key')} ${index + 1}` : t(`mouse${i}`)
 }
 function select(id: string) {
@@ -257,7 +263,7 @@ function select(id: string) {
   device.dirty = false
 }
 function createMacro() {
-  if (recording.value || device.busy) return
+  if (recording.value || device.locked) return
   let number = 1
   while (library.macros.some((macro) => macro.name === t('macros') + ' ' + number)) number++
   renameId.value = ''
@@ -265,7 +271,7 @@ function createMacro() {
   renameDialog.value = true
 }
 async function save(bindToDevice = true) {
-  if ((bindToDevice && device.busy) || recording.value) return
+  if ((bindToDevice && device.locked) || recording.value) return
   const id = library.save(
     {
       name: name.value,
@@ -307,7 +313,8 @@ function cleanupRecording() {
   window.removeEventListener('keydown', capture, true)
   window.removeEventListener('keyup', capture, true)
   window.removeEventListener('blur', stop)
-  for (const code of held) actions.value.push({ delay: 0, typeAndStatus: 0x0a, code })
+  // 结束录制时补齐抬起动作，预留容量可防止鼠标播放后出现卡键。
+  for (const code of held) actions.value.push({ delay: limits.value.minDelay, kind: 'keyboard', pressed: false, code })
   if (held.size) selectedAction.value = actions.value.length - 1
   held.clear()
 }
@@ -319,14 +326,14 @@ function capture(event: KeyboardEvent) {
   if (code === undefined) return
   const down = event.type === 'keydown'
   if (!down && !held.has(code)) return
-  if (actions.value.length + held.size >= 740) {
+  if (actions.value.length + held.size + (down ? 2 : 0) > limits.value.maxActions) {
     stop()
     return
   }
   const now = performance.now()
   if (lastTime && actions.value.length)
     actions.value[actions.value.length - 1].delay = actionDelay(now - lastTime)
-  actions.value.push({ delay: 0, typeAndStatus: down ? 0x8a : 0x0a, code })
+  actions.value.push({ delay: limits.value.minDelay, kind: 'keyboard', pressed: down, code })
   if (down) held.add(code)
   else held.delete(code)
   selectedAction.value = actions.value.length - 1
@@ -393,7 +400,7 @@ onBeforeUnmount(() => {
             </button>
             <MouseMacroActions
               :name="m.name"
-              :disabled="recording || device.busy"
+              :disabled="recording || device.locked"
               @rename="rename(m.id, m.name)"
               @export="library.exportFile(m.id)"
               @delete="removeMacro(m.id)"
@@ -416,8 +423,9 @@ onBeforeUnmount(() => {
             <label class="mouse-field">
               播放方式
               <select v-model="playbackMode" :disabled="recording">
-                <option v-for="(mode, index) in playbackModes" :key="mode" :value="index">
-                  {{ t(mode) }}
+                <option v-if="legacyPlayback" :value="playbackMode" disabled>已有模式 {{ playbackMode }}（原样保留）</option>
+                <option v-for="mode in playbackModes" :key="mode.value" :value="mode.value">
+                  {{ t(playbackLabels[mode.behavior]) }}
                 </option>
               </select>
             </label>
@@ -427,12 +435,12 @@ onBeforeUnmount(() => {
                 v-model.number="playbackCount"
                 type="number"
                 min="1"
-                max="255"
+                :max="limits.maxRepeat"
                 :disabled="recording"
               />
             </label>
           </div>
-          <p v-if="playbackHints[playbackMode]">{{ t(playbackHints[playbackMode]) }}</p>
+          <p v-if="playbackHint">{{ t(playbackHint) }}</p>
 
           <section class="mouse-macro-insert">
             <h3>插入动作</h3>
@@ -456,9 +464,9 @@ onBeforeUnmount(() => {
                 按键
                 <select v-model="insertKey" :disabled="recording">
                   <option
-                    v-for="key in MACRO_KEYBOARD_BINDINGS"
+                    v-for="key in MACRO_KEYBOARD_OPTIONS"
                     :key="key.eventCode ?? key.label"
-                    :value="key.value[2]"
+                    :value="key.usage"
                   >
                     {{ key.label }}
                   </option>
@@ -474,7 +482,7 @@ onBeforeUnmount(() => {
               </label>
               <label v-else class="mouse-field">
                 延迟（ms）
-                <input v-model.number="insertDelay" type="number" min="1" max="65535" />
+                <input v-model.number="insertDelay" type="number" min="1" :max="limits.maxDelay" />
               </label>
             </div>
             <button class="ghost" :disabled="recording || !canInsert" @click="insertAction">
@@ -494,17 +502,18 @@ onBeforeUnmount(() => {
               </label>
               <label v-if="delayMode === 'fixed'" class="mouse-field">
                 延迟（ms）
-                <input v-model.number="fixedDelay" type="number" min="0" max="65535" />
+                <input v-model.number="fixedDelay" type="number" :min="limits.minDelay" :max="limits.maxDelay" />
               </label>
             </div>
-            <button class="primary" :disabled="device.busy" @click="toggleRecording">
+            <button class="primary" :disabled="device.locked" @click="toggleRecording">
               {{ recording ? '停止录制' : '开始录制' }}
             </button>
           </section>
         </section>
         <section class="mouse-panel mouse-action-panel">
           <h3>动作列表 · {{ actions.length }}</h3>
-          <p>设备共用一个宏存储区，写入新宏或火力键会影响已绑定到该存储区的其他按键。</p>
+          <p v-if="!limits.multiple">设备共用一个宏存储区，写入新宏或火力键会影响已绑定到该存储区的其他按键。</p>
+          <p v-else>不同按键可使用独立宏。每组最多 {{ limits.maxActions }} 个动作，写入后会读取确认。</p>
           <div
             ref="actionList"
             class="mouse-actions"
@@ -542,15 +551,15 @@ onBeforeUnmount(() => {
                 ⠿ {{ index + 1 }}
               </button>
               <select
-                v-if="(action.typeAndStatus & 0x7f) === 10"
+                v-if="action.kind === 'keyboard'"
                 v-model="action.code"
                 aria-label="动作按键"
                 :disabled="recording"
               >
                 <option
-                  v-for="key in MACRO_KEYBOARD_BINDINGS"
+                  v-for="key in MACRO_KEYBOARD_OPTIONS"
                   :key="key.eventCode ?? key.label"
-                  :value="key.value[2]"
+                  :value="key.usage"
                 >
                   {{ key.label }}
                 </option>
@@ -560,15 +569,15 @@ onBeforeUnmount(() => {
                   {{ t(button.label) }}
                 </option>
               </select>
-              <select v-model="action.typeAndStatus" aria-label="按下或抬起" :disabled="recording">
-                <option :value="0x80 | (action.typeAndStatus & 0x7f)">按下</option>
-                <option :value="action.typeAndStatus & 0x7f">抬起</option>
+              <select v-model="action.pressed" aria-label="按下或抬起" :disabled="recording">
+                <option :value="true">按下</option>
+                <option :value="false">抬起</option>
               </select>
               <input
                 v-model.number="action.delay"
                 type="number"
-                min="0"
-                max="65535"
+                :min="limits.minDelay"
+                :max="limits.maxDelay"
                 aria-label="动作延迟（ms）"
                 :disabled="recording"
               />
@@ -608,7 +617,7 @@ onBeforeUnmount(() => {
               <button class="ghost" :disabled="recording" @click="clearActions">清空草稿</button>
               <button
                 class="ghost danger"
-                :disabled="recording || device.busy"
+                :disabled="recording || device.locked"
                 @click="clearAndSave"
               >
                 删除当前宏
@@ -618,7 +627,7 @@ onBeforeUnmount(() => {
             <div class="mouse-toolbar">
               <button
                 class="primary"
-                :disabled="recording || device.busy || !actions.length"
+                :disabled="recording || device.locked || !actions.length"
                 @click="save(true)"
               >
                 保存并绑定

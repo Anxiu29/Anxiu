@@ -79,6 +79,7 @@ function syncKeyboardSession() {
 const connecting = ref(false),
   connectionError = ref('')
 const authorizedChoices = shallowRef<AuthorizedDevice[]>([])
+let authorizedRevision = 0
 const mousePresentation = computed(() =>
   mouseDriverId.value ? getMousePresentation(mouseDriverId.value) : undefined,
 )
@@ -131,6 +132,7 @@ const labels: Record<string, string> = {
   ready: '已就绪',
   writing: '写入中',
   disconnected: '已断开',
+  offline: '鼠标离线',
   error: '发生错误',
   unsupported: '不支持',
 }
@@ -138,9 +140,11 @@ const status = computed(() =>
   connecting.value
     ? 'connecting'
     : mouseSession.value
-      ? mouseStore.busy
-        ? 'writing'
-        : 'ready'
+      ? !mouseStore.available
+        ? 'offline'
+        : mouseStore.busy
+          ? 'writing'
+          : 'ready'
       : keyboardStatus.value,
 )
 const error = computed(
@@ -165,6 +169,7 @@ async function disconnect() {
   syncKeyboardSession()
   await deviceService.disconnect()
   clearSession()
+  await loadAuthorizedDevices()
 }
 async function navigateToRKCB75(device: HIDDevice, path: string) {
   syncKeyboardSession()
@@ -220,6 +225,7 @@ async function chooseAuthorized(device: HIDDevice) {
     connectionError.value = cause instanceof Error ? cause.message : '连接失败'
   } finally {
     connecting.value = false
+    if (!deviceService.session) void loadAuthorizedDevices()
   }
 }
 async function connect(useDemo = false, driverId?: string) {
@@ -249,18 +255,24 @@ async function connect(useDemo = false, driverId?: string) {
   }
 }
 async function loadAuthorizedDevices() {
+  const revision = ++authorizedRevision
+  if (disposed) return
   if (profile.value) {
     if (keyboardDriverService.session) deviceService.adopt(keyboardDriverService.session)
     return
   }
   try {
     const choices = await deviceService.authorized()
-    if (disposed || connecting.value || deviceService.session) return
+    if (disposed || revision !== authorizedRevision || connecting.value || deviceService.session) return
     authorizedChoices.value = choices
   } catch (cause) {
-    connectionError.value = cause instanceof Error ? cause.message : '读取授权设备失败'
+    if (!disposed && revision === authorizedRevision)
+      connectionError.value = cause instanceof Error ? cause.message : '读取授权设备失败'
   }
 }
+// 拔插后 WebHID 会创建新的 HIDDevice；旧对象即使 VID/PID 相同也不能再 open。
+// 延后一拍等待活动会话的 disconnect 监听完成清理，再刷新可连接列表。
+const authorizedDevicesChanged = () => { queueMicrotask(() => { void loadAuthorizedDevices() }) }
 const prepareWorkspace = (view: string) => {
   if (view === 'advanced' || view === 'performance') selectedPositionId.value = undefined
 }
@@ -273,12 +285,18 @@ const beforeUnload = (event: BeforeUnloadEvent) => {
 }
 onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
+  navigator.hid?.addEventListener('connect', authorizedDevicesChanged)
+  navigator.hid?.addEventListener('disconnect', authorizedDevicesChanged)
   void loadAuthorizedDevices()
 })
 onBeforeUnmount(() => {
   disposed = true
+  authorizedRevision++
   syncKeyboardSession()
+  mouseStore.reset()
   window.removeEventListener('beforeunload', beforeUnload)
+  navigator.hid?.removeEventListener('connect', authorizedDevicesChanged)
+  navigator.hid?.removeEventListener('disconnect', authorizedDevicesChanged)
   void deviceService.disconnect()
 })
 </script>
@@ -425,7 +443,7 @@ onBeforeUnmount(() => {
       <template #keymap>
         <KeymapWorkspace
           :profile="profile"
-          :status="status"
+          :status="connecting ? 'connecting' : keyboardStatus"
           :layer="layer"
           :mode="mode"
           :active-configuration="activeConfiguration"
@@ -449,7 +467,7 @@ onBeforeUnmount(() => {
           :settings="lighting"
           :custom-lighting="customLighting"
           :custom-lighting-loading="customLightingLoading"
-          :status="status"
+          :status="connecting ? 'connecting' : keyboardStatus"
           :profile="profile"
           :assignments="assignments"
           :key-labels="keyLabels"
@@ -465,7 +483,7 @@ onBeforeUnmount(() => {
       <template #advanced>
         <AdvancedKeyWorkspace
           :profile="profile"
-          :status="status"
+          :status="connecting ? 'connecting' : keyboardStatus"
           :selected-position-id="selectedPositionId"
           :settings="advancedKey"
           :loading="advancedKeyLoading"
@@ -484,7 +502,7 @@ onBeforeUnmount(() => {
       <template #performance>
         <PerformanceWorkspace
           :profile="profile"
-          :status="status"
+          :status="connecting ? 'connecting' : keyboardStatus"
           :selected-position-id="selectedPositionId"
           :settings="performanceSettings"
           :settings-by-source-code="performanceBySourceCode"
@@ -512,7 +530,7 @@ onBeforeUnmount(() => {
       <template #macro>
         <MacroWorkspace
           :profile="profile"
-          :status="status"
+          :status="connecting ? 'connecting' : keyboardStatus"
           :selected-slot="selectedMacroSlot"
           :macro-slots="macroSlots"
           :loading="macroLoading"

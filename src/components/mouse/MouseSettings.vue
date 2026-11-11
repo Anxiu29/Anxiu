@@ -49,11 +49,12 @@ async function applyConfirmation() {
         <div class="mouse-maintenance-row factory">
           <span class="mouse-maintenance-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6M12 8v5l3 2" /></svg></span>
           <div class="mouse-maintenance-copy"><strong>恢复出厂设置</strong><small>重置鼠标上的设备设置，恢复默认配置。</small></div>
-          <button class="ghost mouse-factory-button" :disabled="device.busy || device.firmwareNeedsReconnect" @click="confirm = 'factory'">恢复出厂</button>
+          <button class="ghost mouse-factory-button" :disabled="device.locked || device.firmwareNeedsReconnect" @click="confirm = 'factory'">恢复出厂</button>
         </div>
       </div>
       </section>
-      <MouseFirmware :resources="firmware" />
+      <!-- 只有型号提供升级能力或升级资源时才展示入口，避免普通设备出现无效操作。 -->
+      <MouseFirmware v-if="firmware || device.session?.firmware" :resources="firmware" />
       </div>
       <footer class="mouse-connection-actions">
         <p>{{ device.firmwareNeedsReconnect ? '请重新连接鼠标以继续使用。' : '配置文件可在「配置管理」中导入与导出。' }}</p>

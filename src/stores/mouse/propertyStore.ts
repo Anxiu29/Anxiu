@@ -4,13 +4,7 @@ import { useDeviceStore } from './deviceStore'
 
 export const usePropertyStore = defineStore('mouse_property', () => {
   const device = useDeviceStore()
-  const color = computed(
-    () =>
-      '#' +
-      [...(device.config?.functions.slice(6, 9) ?? [0, 0, 0])]
-        .map((v) => v.toString(16).padStart(2, '0'))
-        .join(''),
-  )
+  const color = computed(() => device.config?.lighting?.color ?? '#000000')
   const setColor = (value: string | null) =>
     value ? device.run((p) => p.setColor(value), true, false, 'tlw.color') : undefined
   const setMode = (value: number) =>

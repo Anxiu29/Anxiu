@@ -12,6 +12,7 @@ import {
 import { useDeviceStore } from '@/stores/mouse/deviceStore'
 import { useMacroStore } from '@/stores/mouse/macroStore'
 import { CapturedMouse, MouseHid } from './helpers/tlwDevice'
+import { RdrWirelessFixture } from './rdr/wirelessFixture'
 
 let wrapper: VueWrapper | undefined
 let hid: MouseHid & { getDevices: ReturnType<typeof vi.fn> }
@@ -57,6 +58,77 @@ async function navigate(title: string) {
   await flushPromises()
 }
 
+it('refreshes authorized HID handles after unplug/replug without requiring a page reload', async () => {
+  const old = new CapturedMouse(true), replacement = new CapturedMouse(true)
+  let present = [old.asHid()]
+  hid.getDevices.mockImplementation(async () => present)
+  wrapper = mount(App, { global: { plugins: [createPinia()] } })
+  await flushPromises()
+  expect(wrapper.findAll('.authorized-devices button')).toHaveLength(1)
+  present = []
+  hid.disconnect(old.asHid())
+  await flushPromises()
+  expect(wrapper.findAll('.authorized-devices button')).toHaveLength(0)
+  old.open.mockRejectedValue(new Error('Failed to open the device.'))
+  present = [replacement.asHid()]
+  hid.dispatchEvent(Object.assign(new Event('connect'), { device: replacement.asHid() }))
+  await flushPromises()
+  await wrapper.get('.authorized-devices button').trigger('click')
+  await vi.waitFor(() => expect(wrapper!.find('.mouse-overview').exists()).toBe(true))
+  expect(old.open).not.toHaveBeenCalled()
+  expect(replacement.open).toHaveBeenCalledOnce()
+})
+
+it('does not replace fresh authorized handles with an older enumeration finishing late', async () => {
+  const old = new CapturedMouse(true), replacement = new CapturedMouse(true)
+  let finishOld!: (devices: HIDDevice[]) => void
+  hid.getDevices.mockImplementationOnce(() => new Promise<HIDDevice[]>(resolve => { finishOld = resolve }))
+    .mockResolvedValue([replacement.asHid()])
+  wrapper = mount(App, { global: { plugins: [createPinia()] } })
+  await flushPromises()
+  hid.dispatchEvent(Object.assign(new Event('connect'), { device: replacement.asHid() }))
+  await flushPromises()
+  finishOld([old.asHid()])
+  await flushPromises()
+  await wrapper.get('.authorized-devices button').trigger('click')
+  await vi.waitFor(() => expect(wrapper!.find('.mouse-overview').exists()).toBe(true))
+  expect(old.open).not.toHaveBeenCalled()
+  expect(replacement.open).toHaveBeenCalledOnce()
+})
+
+it('offers the current authorized handle again after a normal disconnect', async () => {
+  const { device } = await openMouse(true)
+  hid.getDevices.mockResolvedValue([device.asHid()])
+  await wrapper!.get('.sidebar-settings').trigger('click')
+  await flushPromises()
+  await wrapper!.get('.mouse-connection-actions button:last-child').trigger('click')
+  await flushPromises()
+  expect(wrapper!.findAll('.authorized-devices button')).toHaveLength(1)
+  await wrapper!.get('.authorized-devices button').trigger('click')
+  await vi.waitFor(() => expect(wrapper!.find('.mouse-overview').exists()).toBe(true))
+})
+
+it('shows wireless offline state in the shared header and overview and unlocks after wake', async () => {
+  const receiver = new RdrWirelessFixture(), pinia = createPinia()
+  Object.assign(receiver, { open: async () => { receiver.opened = true }, close: async () => { receiver.opened = false } })
+  hid.requestDevice.mockResolvedValue([receiver.hid()])
+  wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia] } })
+  await flushPromises()
+  await wrapper.get('.hero-actions .primary').trigger('click')
+  await vi.waitFor(() => expect(wrapper!.find('.mouse-overview').exists()).toBe(true))
+  receiver.notify(false)
+  await flushPromises()
+  expect(wrapper.get('.status-pill').text()).toBe('鼠标离线')
+  expect(wrapper.get('.mouse-overview-stats').text()).toContain('鼠标离线')
+  expect(wrapper.get('.mouse-toolbar .primary').attributes('disabled')).toBeDefined()
+  receiver.notify(true)
+  await vi.waitFor(() => expect(wrapper!.get('.mouse-toolbar .primary').attributes('disabled')).toBeUndefined())
+  expect(wrapper.get('.status-pill').text()).toBe('已就绪')
+  wrapper.unmount()
+  wrapper = undefined
+  expect(useDeviceStore(pinia).session).toBeUndefined()
+})
+
 it('uses the existing shell and exposes mouse capabilities without keyboard-only controls', async () => {
   await openMouse(true)
   expect(wrapper!.findAll('.topbar')).toHaveLength(1)
@@ -79,12 +151,14 @@ it('uses the existing shell and exposes mouse capabilities without keyboard-only
 it('follows the hardware DPI stage, stops polling on navigation and returns home after unplugging', async () => {
   const { device, pinia } = await openMouse()
   device.blocks.get(5)![12] = 2
-  await navigate('性能设置')
+  await navigate('DPI 设置')
   await vi.waitFor(() =>
     expect(wrapper!.findAll('.stage-button')[2]?.attributes('aria-pressed')).toBe('true'),
   )
   const poll = vi.spyOn(useDeviceStore(pinia).session!.device, 'readDpiStage')
-  await navigate('灯光设置')
+  await navigate('性能配置')
+  expect(wrapper!.find('.mouse-dpi-workspace').exists()).toBe(false)
+  expect(wrapper!.find('.mouse-performance-workspace').exists()).toBe(true)
   await new Promise((resolve) => setTimeout(resolve, 1100))
   expect(poll).not.toHaveBeenCalled()
   hid.disconnect(device.asHid())
@@ -97,9 +171,9 @@ it('reorders macro actions and protects the draft on navigation and device switc
   macros.selectedId = macros.save({
     name: '拖动测试',
     actions: [
-      { typeAndStatus: 0x8a, code: 4, delay: 10 },
-      { typeAndStatus: 0x0a, code: 4, delay: 20 },
-      { typeAndStatus: 0x8a, code: 5, delay: 30 },
+      { kind: 'keyboard', pressed: true, code: 4, delay: 10 },
+      { kind: 'keyboard', pressed: false, code: 4, delay: 20 },
+      { kind: 'keyboard', pressed: true, code: 5, delay: 30 },
     ],
   })!
   await navigate('宏设置')
@@ -112,7 +186,7 @@ it('reorders macro actions and protects the draft on navigation and device switc
   ).toEqual(['20', '30', '10'])
   expect(useDeviceStore(pinia).dirty).toBe(true)
   vi.mocked(window.confirm).mockReturnValue(false)
-  await navigate('性能设置')
+  await navigate('DPI 设置')
   expect(wrapper!.find('.mouse-macros').exists()).toBe(true)
   await wrapper!.get('.top-actions .primary').trigger('click')
   await flushPromises()
@@ -209,7 +283,7 @@ it('starts a mouse page at the top after navigating from scrolled content', asyn
   await navigate('宏设置')
   const content = wrapper!.get('.app-content').element as HTMLElement
   content.scrollTop = 420
-  await navigate('性能设置')
+  await navigate('DPI 设置')
   expect(content.scrollTop).toBe(0)
 })
 
@@ -226,7 +300,7 @@ it('enters mouse demo without HID authorization and exits cleanly', async () => 
   await navigate('灯光设置')
   const mouse = useDeviceStore(pinia)
   await mouse.run((device) => device.setColor('#123456'))
-  expect(Array.from(mouse.config!.functions.slice(6, 9))).toEqual([18, 52, 86])
+  expect(mouse.config!.lighting?.color).toBe('#123456')
   await navigate('配置管理')
   expect(wrapper!.find('.mouse-profiles').exists()).toBe(true)
   await wrapper
