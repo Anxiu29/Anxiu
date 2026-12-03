@@ -29,6 +29,94 @@
 .extended-key-list,
 .key-list { overscroll-behavior: contain; }
 
+/* 导航数量不应把设置入口挤出矮屏；只滚动导航列表，保留折叠按钮。 */
+.sidebar-nav { min-height: 0; overflow-y: auto; flex-shrink: 1; }
+.sidebar-nav button,
+.sidebar-device,
+.sidebar-configurations,
+.sidebar-settings { flex-shrink: 0; }
+
+/* 键帽达到最小可读尺寸后允许双向浏览，不能裁掉最后一排。 */
+.keyboard-scroll-viewport .keyboard-shell { overflow-y: auto; align-items: safe center; }
+
+/* 宏页面原有列宽总和大于小屏内容区，折叠/展开宏列表均需参与布局。 */
+@media (max-width: 1536px) {
+  .macro-workspace {
+    min-width: 0;
+    grid-template-columns: 150px minmax(280px, .9fr) minmax(400px, 1.1fr);
+  }
+  .macro-workspace.slot-list-collapsed {
+    grid-template-columns: 58px minmax(280px, .9fr) minmax(400px, 1.1fr);
+  }
+  .macro-slots, .macro-options, .macro-sequence { padding: 12px; }
+  .macro-record-controls { flex-wrap: wrap; }
+  .macro-record-controls .ghost, .macro-record-controls .primary { padding-inline: 10px; }
+  .macro-action-list li { grid-template-columns: 18px 64px 100px minmax(130px, 1fr) 28px; gap: 4px; }
+  .macro-bindings { flex-shrink: 0; min-height: 200px; }
+  .macro-binding-keyboard .keyboard-shell { align-items: safe center; overflow: auto; }
+}
+
+/* 矮屏改用页面纵向滚动，保留键盘、编辑器的可用高度。不能只压缩到 50%。 */
+@media (max-height: 820px), (max-width: 1200px) {
+  .app-shell > .app-content { overflow: auto; overscroll-behavior: contain; }
+  .hero { overflow-y: auto; padding-block: clamp(24px, 7vh, 70px); }
+  .hero h1 { font-size: clamp(36px, 5vw, 64px); }
+  .hero p { max-width: 100%; }
+  .hero .requirements { margin-top: 26px; }
+  .keymap-workspace { height: auto; min-height: 100%; overflow: visible; }
+  .compact-keymap-editor { min-height: 280px; flex-shrink: 0; }
+  .keymap-side-controls { gap: 7px; padding: 8px; }
+  .side-control-group { padding-top: 7px; }
+  .side-control-group > small { margin-bottom: 5px; }
+  .side-layer-tabs button { min-height: 30px; padding-block: 6px; }
+  .side-restore { padding-block: 7px; }
+  .picker-wide { flex-shrink: 0; overflow: visible; }
+  .lighting-workspace, .advanced-workspace {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: 280px auto;
+    overflow: visible;
+  }
+  .lighting-dashboard { min-height: 330px; overflow: auto; }
+  .advanced-editor { min-height: 380px; overflow: auto; }
+  .performance-workspace {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: 340px 500px;
+    overflow: visible;
+  }
+  /* 编辑器是 size container，需要明确高度；内部参数继续独立滚动。 */
+  .performance-editor-body { overflow: auto; }
+  .key-test-workspace {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto 280px 220px;
+    overflow: visible;
+  }
+  .key-test-heading { min-height: 70px; }
+  .overview-device { flex-shrink: 0; }
+  .overview-image { min-height: 220px; }
+}
+
+@media (max-width: 1200px) {
+  .macro-workspace, .macro-workspace.slot-list-collapsed {
+    height: auto;
+    min-height: 100%;
+    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-rows: auto minmax(360px, 1fr);
+    overflow: visible;
+  }
+  .macro-workspace.slot-list-collapsed { grid-template-columns: 58px minmax(0, 1fr); }
+  .macro-slots { grid-row: 1 / 3; max-height: calc(100dvh - 100px); position: sticky; top: 0; }
+  .macro-options { border-right: 0; border-bottom: 1px solid var(--border-subtle, #252d38); }
+  .macro-sequence { grid-column: 2; }
+  .macro-workspace .macro-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .macro-workspace .macro-bindings { height: 220px; }
+  .lighting-dashboard { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 0; }
+  .lighting-panel-section:last-child { grid-column: 1 / -1; border-left: 0; padding-left: 8px; }
+  .lighting-format-tabs { flex-shrink: 0; }
+}
+
 @media (max-width: 1100px) {
   .overview-details { grid-template-columns: minmax(0, 1fr); }
   .device-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }

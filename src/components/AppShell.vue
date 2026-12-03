@@ -123,8 +123,8 @@ onMounted(() => {
   if (props.error || props.message) scheduleFeedbackClose()
   // matchMedia 只在阈值跨越时触发；根据工作区宽度决定侧栏是否自动折叠。
   if (typeof window.matchMedia !== 'function') return
-  // 鼠标采用紧凑侧栏，常规桌面仍展开名称；键盘工作区沿用原阈值。
-  narrowScreen = window.matchMedia(props.deviceKind === 'mouse' ? '(max-width: 800px)' : '(max-width: 1320px)')
+  // 小屏笔记本和系统缩放后的窄视口优先把宽度留给设备工作区。
+  narrowScreen = window.matchMedia('(max-width: 1320px)')
   narrowScreen.addEventListener('change', syncSidebarWithScreen)
   syncSidebarWithScreen()
 })

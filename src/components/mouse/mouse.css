@@ -1572,3 +1572,31 @@
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* 矮屏同时压缩预览和标记；保留标记间距所需的高度，其余内容纵向浏览。 */
+@media (max-height: 820px), (max-width: 840px) {
+  .mouse-keymap .mouse-key-marker { height: 34px; padding: 3px 4px; gap: 2px; line-height: 12px; }
+  .mouse-keymap .mouse-key-marker span { font-size: 10px; }
+  .mouse-keymap .mouse-key-marker strong { font-size: 11px; }
+}
+@media (max-height: 820px) and (min-width: 841px) {
+  .mouse-shell .mouse-workspace { padding: 16px; }
+  .mouse-shell .mouse-keymap {
+    height: 100%;
+    min-height: 650px;
+    display: flex;
+    flex-direction: column;
+  }
+  .mouse-shell .mouse-keymap > .mouse-heading { flex-shrink: 0; margin-bottom: 12px; }
+  .mouse-keymap-columns { flex: 1; min-height: 520px; gap: 16px; }
+  .mouse-drawing-slot { min-height: 360px; }
+  .mouse-keymap-columns > .mouse-panel { padding: 16px; }
+  .mouse-shell .mouse-overview { padding-top: 32px; min-height: 100%; }
+}
+
+/* 单列时随内容增长；侧栏展开/收起后依然可向下访问按键编辑器。 */
+@media (max-width: 840px) {
+  .mouse-shell .mouse-keymap { height: auto; display: block; }
+  .mouse-keymap-columns > .mouse-panel { overflow: visible; }
+  .mouse-drawing-slot { min-height: 360px; }
+}
